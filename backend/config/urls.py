@@ -9,4 +9,5 @@ urlpatterns = [
     path('api/vehicles/', include('vehicles.urls')),
     path('api/bookings/', include('bookings.urls')),
     path('api/rentals/', include('rentals.urls')),
+    path('api/payments/', include('payments.urls')),
 ]

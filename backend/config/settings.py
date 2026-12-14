@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     'vehicles',
     'bookings',
     'rentals',
+    'payments',
 ]
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
