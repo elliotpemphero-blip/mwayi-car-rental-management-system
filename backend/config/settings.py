@@ -46,6 +46,7 @@ INSTALLED_APPS = [
 
     # Local applications
     'accounts',
+    'vehicles',
 ]
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
