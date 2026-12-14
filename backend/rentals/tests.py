@@ -13,6 +13,7 @@ from bookings.models import Booking
 from vehicles.models import Vehicle
 
 from .models import Rental
+from .pricing import calculate_chargeable_days, get_rental_pricing
 
 
 class RentalTestDataMixin:
@@ -115,6 +116,18 @@ class RentalModelTests(RentalTestDataMixin, APITestCase):
         )
         rental.return_mileage = 99
         rental.actual_return_at = collection_at - timedelta(minutes=1)
+
+        with self.assertRaises(ValidationError):
+            rental.full_clean()
+
+    def test_expected_return_must_follow_expected_collection(self):
+        collection_at = timezone.now()
+        rental = self.create_rental(
+            self.customer,
+            self.vehicle,
+            expected_collection_at=collection_at,
+            expected_return_at=collection_at,
+        )
 
         with self.assertRaises(ValidationError):
             rental.full_clean()
@@ -419,3 +432,154 @@ class RentalActiveAndReturnApiTests(RentalTestDataMixin, APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         scheduled.refresh_from_db()
         self.assertEqual(scheduled.status, Rental.Status.CANCELLED)
+
+
+class RentalPricingTests(RentalTestDataMixin, APITestCase):
+    def setUp(self):
+        self.customer = self.create_user('pricing_customer', UserProfile.Role.CUSTOMER)
+        self.employee = self.create_user('pricing_employee', UserProfile.Role.EMPLOYEE)
+        self.vehicle = self.create_vehicle('MCR-PRICE-001')
+
+    def make_timestamps(self, hours):
+        collection_at = timezone.make_aware(
+            datetime(2026, 12, 20, 10, 0, 0)
+        )
+        return collection_at, collection_at + timedelta(hours=hours)
+
+    def make_rental(self, hours):
+        rental = self.create_rental(
+            self.customer,
+            self.vehicle,
+            status=Rental.Status.COMPLETED,
+        )
+        collection_at, return_at = self.make_timestamps(hours)
+        rental.daily_rate_snapshot = Decimal('75000.00')
+        rental.actual_collection_at = collection_at
+        rental.actual_return_at = return_at
+        rental.save(update_fields=[
+            'daily_rate_snapshot',
+            'actual_collection_at',
+            'actual_return_at',
+        ])
+        return rental
+
+    def test_chargeable_days_use_exact_24_hour_periods(self):
+        expected_days = {
+            2: 1,
+            12: 1,
+            23: 1,
+            24: 1,
+            25: 2,
+            36: 2,
+            48: 2,
+            49: 3,
+            72: 3,
+            73: 4,
+        }
+
+        for hours, expected in expected_days.items():
+            with self.subTest(hours=hours):
+                collection_at, return_at = self.make_timestamps(hours)
+                self.assertEqual(
+                    calculate_chargeable_days(collection_at, return_at),
+                    expected,
+                )
+
+    def test_return_before_collection_is_rejected(self):
+        collection_at, return_at = self.make_timestamps(2)
+
+        with self.assertRaises(ValidationError):
+            calculate_chargeable_days(return_at, collection_at)
+
+    def test_decimal_base_charge_and_additional_charges_are_calculated(self):
+        rental = self.make_rental(25)
+        from .models import RentalCharge
+
+        RentalCharge.objects.create(
+            rental=rental,
+            description='Cleaning charge',
+            category=RentalCharge.Category.CLEANING,
+            amount=Decimal('12500.50'),
+            recorded_by=self.employee,
+        )
+        pricing = get_rental_pricing(rental)
+
+        self.assertEqual(pricing['chargeable_days'], 2)
+        self.assertEqual(pricing['base_rental_charge'], Decimal('150000.00'))
+        self.assertEqual(
+            pricing['total_additional_charges'], Decimal('12500.50')
+        )
+        self.assertEqual(pricing['total_rental_amount'], Decimal('162500.50'))
+
+    def test_daily_rate_snapshot_is_preserved_when_vehicle_rate_changes(self):
+        booking = self.create_booking(self.customer, self.vehicle)
+        self.authenticate(self.employee)
+        response = self.client.post('/api/rentals/', {'booking': booking.pk})
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        rental = Rental.objects.get(pk=response.data['id'])
+        self.assertEqual(rental.daily_rate_snapshot, Decimal('75000.00'))
+        self.vehicle.daily_rental_rate = Decimal('120000.00')
+        self.vehicle.save(update_fields=['daily_rental_rate'])
+        rental.refresh_from_db()
+        self.assertEqual(rental.daily_rate_snapshot, Decimal('75000.00'))
+
+    def test_pricing_endpoint_exposes_final_pricing_details(self):
+        rental = self.make_rental(24)
+        self.authenticate(self.customer)
+
+        response = self.client.get(f'/api/rentals/{rental.pk}/pricing/')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['chargeable_days'], 1)
+        self.assertEqual(response.data['base_rental_charge'], '75000.00')
+        self.assertEqual(response.data['total_rental_amount'], '75000.00')
+
+    def test_customer_can_view_own_charge_but_cannot_create_one(self):
+        rental = self.make_rental(24)
+        from .models import RentalCharge
+
+        charge = RentalCharge.objects.create(
+            rental=rental,
+            description='Fuel charge',
+            category=RentalCharge.Category.FUEL,
+            amount=Decimal('5000.00'),
+            recorded_by=self.employee,
+        )
+        self.authenticate(self.customer)
+        list_response = self.client.get(f'/api/rentals/{rental.pk}/charges/')
+        create_response = self.client.post(
+            f'/api/rentals/{rental.pk}/charges/',
+            {
+                'description': 'Unauthorised charge',
+                'category': RentalCharge.Category.OTHER,
+                'amount': '100.00',
+            },
+        )
+
+        self.assertEqual(list_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(list_response.data[0]['id'], charge.pk)
+        self.assertEqual(create_response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_staff_can_create_and_void_charge_with_audit_reason(self):
+        rental = self.make_rental(24)
+        self.authenticate(self.employee)
+        create_response = self.client.post(
+            f'/api/rentals/{rental.pk}/charges/',
+            {
+                'description': 'Damage inspection',
+                'category': 'DAMAGE',
+                'amount': '5000.00',
+            },
+        )
+        charge_id = create_response.data['id']
+        void_response = self.client.post(
+            f'/api/charges/{charge_id}/void/',
+            {'void_reason': 'Entered in error.'},
+        )
+
+        self.assertEqual(create_response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(void_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(void_response.data['status'], 'VOIDED')
+        pricing = get_rental_pricing(rental)
+        self.assertEqual(pricing['total_additional_charges'], Decimal('0.00'))

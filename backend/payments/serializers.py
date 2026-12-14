@@ -4,6 +4,7 @@ from django.db import IntegrityError, transaction
 from rest_framework import serializers
 
 from rentals.models import Rental
+from rentals.pricing import get_rental_pricing
 
 from .models import Payment
 
@@ -79,6 +80,21 @@ class PaymentSerializer(serializers.ModelSerializer):
                     raise serializers.ValidationError(
                         {'rental': 'Payments cannot be recorded against a cancelled rental.'}
                     )
+                payment_status = validated_data.get(
+                    'status', Payment.Status.COMPLETED
+                )
+                pricing = get_rental_pricing(rental)
+                if (
+                    pricing['total_rental_amount'] is not None
+                    and payment_status in {
+                        Payment.Status.PENDING,
+                        Payment.Status.COMPLETED,
+                    }
+                    and validated_data['amount'] > pricing['outstanding_balance']
+                ):
+                    raise serializers.ValidationError(
+                        {'amount': 'Payment exceeds the remaining outstanding balance.'}
+                    )
                 payment = Payment(
                     recorded_by=recorded_by,
                     **validated_data,
@@ -102,6 +118,19 @@ class PaymentSummarySerializer(serializers.Serializer):
     rental = serializers.IntegerField()
     rental_reference = serializers.CharField()
     currency = serializers.ChoiceField(choices=Payment.Currency.choices)
+    daily_rate_snapshot = serializers.DecimalField(
+        max_digits=10, decimal_places=2, allow_null=True
+    )
+    chargeable_days = serializers.IntegerField(allow_null=True)
+    base_rental_charge = serializers.DecimalField(
+        max_digits=12, decimal_places=2, allow_null=True
+    )
+    total_additional_charges = serializers.DecimalField(
+        max_digits=12, decimal_places=2
+    )
+    total_rental_amount = serializers.DecimalField(
+        max_digits=12, decimal_places=2, allow_null=True
+    )
     rental_amount = serializers.DecimalField(
         max_digits=12, decimal_places=2, allow_null=True
     )

@@ -1,7 +1,4 @@
-from decimal import Decimal
-
 from django.db import transaction
-from django.db.models import Sum
 
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -9,6 +6,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 
 from rentals.models import Rental
+from rentals.pricing import get_rental_pricing
 
 from .models import Payment
 from .permissions import PaymentPermission, is_rental_staff
@@ -72,6 +70,11 @@ class PaymentViewSet(viewsets.ModelViewSet):
 
         with transaction.atomic():
             payment = self._locked_payment(pk)
+            rental = Rental.objects.select_for_update().get(pk=payment.rental_id)
+            if rental.status == Rental.Status.CANCELLED:
+                raise ValidationError(
+                    {'status': 'Payments cannot be completed for a cancelled rental.'}
+                )
             allowed_transitions = {
                 Payment.Status.PENDING: {
                     Payment.Status.COMPLETED,
@@ -83,6 +86,15 @@ class PaymentViewSet(viewsets.ModelViewSet):
                 raise ValidationError(
                     {'status': f'Cannot change payment from {payment.status} to {target_status}.'}
                 )
+            if target_status == Payment.Status.COMPLETED:
+                pricing = get_rental_pricing(rental)
+                if (
+                    pricing['total_rental_amount'] is not None
+                    and payment.amount > pricing['outstanding_balance']
+                ):
+                    raise ValidationError(
+                        {'status': 'Completing this payment would exceed the remaining outstanding balance.'}
+                    )
             payment.status = target_status
             payment.save(update_fields=['status', 'updated_at'])
 
@@ -107,20 +119,10 @@ class PaymentViewSet(viewsets.ModelViewSet):
     def rental_summary(self, request, rental_id=None):
         self._ensure_rental_access(rental_id)
         payments = self.get_queryset().filter(rental_id=rental_id)
-        total_paid = payments.filter(
-            status=Payment.Status.COMPLETED
-        ).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
         rental = Rental.objects.get(pk=rental_id)
-        summary = {
-            'rental': rental.pk,
-            'rental_reference': rental.rental_reference,
-            'currency': Payment.Currency.MWK,
-            'rental_amount': None,
-            'total_completed_payments': total_paid,
-            'outstanding_balance': None,
-            'payment_completion_status': 'UNKNOWN_TOTAL',
-            'payment_count': payments.count(),
-        }
+        summary = get_rental_pricing(rental)
+        summary['rental_amount'] = summary['total_rental_amount']
+        summary['payment_count'] = payments.count()
         return Response(PaymentSummarySerializer(summary).data)
 
     def _ensure_rental_access(self, rental_id):

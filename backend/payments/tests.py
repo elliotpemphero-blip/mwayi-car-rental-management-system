@@ -343,6 +343,48 @@ class PaymentApiTests(PaymentTestDataMixin, APITestCase):
             status.HTTP_400_BAD_REQUEST,
         )
 
+    def test_completing_pending_payment_cannot_create_an_overpayment(self):
+        priced_rental = self.create_rental(
+            self.customer,
+            self.create_vehicle('MCR-PAY-004'),
+            status=Rental.Status.COMPLETED,
+        )
+        collection_at = timezone.make_aware(datetime(2026, 12, 20, 10, 0, 0))
+        priced_rental.daily_rate_snapshot = Decimal('75000.00')
+        priced_rental.actual_collection_at = collection_at
+        priced_rental.actual_return_at = collection_at + timedelta(hours=24)
+        priced_rental.save(update_fields=[
+            'daily_rate_snapshot',
+            'actual_collection_at',
+            'actual_return_at',
+        ])
+        self.authenticate(self.employee)
+        pending_response = self.client.post(
+            '/api/payments/',
+            self.payment_payload(
+                rental=priced_rental.pk,
+                amount='75000.00',
+                status=Payment.Status.PENDING,
+                external_transaction_reference='PENDING-OVERPAY-001',
+            ),
+        )
+        completed_response = self.client.post(
+            '/api/payments/',
+            self.payment_payload(
+                rental=priced_rental.pk,
+                amount='1.00',
+                external_transaction_reference='PENDING-OVERPAY-002',
+            ),
+        )
+        complete_response = self.client.post(
+            f"/api/payments/{pending_response.data['id']}/status/",
+            {'status': Payment.Status.COMPLETED},
+        )
+
+        self.assertEqual(pending_response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(completed_response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(complete_response.status_code, status.HTTP_400_BAD_REQUEST)
+
     def test_cancelled_rentals_cannot_receive_payments(self):
         cancelled_rental = self.create_rental(
             self.customer,
@@ -371,3 +413,76 @@ class PaymentApiTests(PaymentTestDataMixin, APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.data), 1)
+
+
+class PaymentPricingIntegrationTests(PaymentTestDataMixin, APITestCase):
+    def setUp(self):
+        self.customer = self.create_user('pricing_payment_customer', UserProfile.Role.CUSTOMER)
+        self.employee = self.create_user('pricing_payment_employee', UserProfile.Role.EMPLOYEE)
+        self.vehicle = self.create_vehicle('MCR-PAY-PRICING')
+        self.rental = self.create_rental(self.customer, self.vehicle)
+        collection_at = timezone.make_aware(datetime(2026, 12, 20, 10, 0, 0))
+        self.rental.daily_rate_snapshot = Decimal('75000.00')
+        self.rental.status = Rental.Status.COMPLETED
+        self.rental.actual_collection_at = collection_at
+        self.rental.actual_return_at = collection_at + timedelta(hours=25)
+        self.rental.save(update_fields=[
+            'daily_rate_snapshot',
+            'status',
+            'actual_collection_at',
+            'actual_return_at',
+        ])
+
+    def test_completed_payment_reduces_balance_and_overpayment_is_rejected(self):
+        self.authenticate(self.employee)
+        valid_response = self.client.post(
+            '/api/payments/',
+            {
+                'rental': self.rental.pk,
+                'amount': '150000.00',
+                'method': Payment.Method.BANK_TRANSFER,
+                'external_transaction_reference': 'PAY-PRICING-001',
+            },
+        )
+        overpayment_response = self.client.post(
+            '/api/payments/',
+            {
+                'rental': self.rental.pk,
+                'amount': '1.00',
+                'method': Payment.Method.CASH,
+            },
+        )
+        summary_response = self.client.get(
+            f'/api/payments/rental/{self.rental.pk}/summary/'
+        )
+
+        self.assertEqual(valid_response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(overpayment_response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(summary_response.data['chargeable_days'], 2)
+        self.assertEqual(summary_response.data['rental_amount'], '150000.00')
+        self.assertEqual(summary_response.data['outstanding_balance'], '0.00')
+        self.assertEqual(summary_response.data['payment_completion_status'], 'PAID')
+
+    def test_pending_payment_does_not_reduce_outstanding_balance(self):
+        self.authenticate(self.employee)
+        response = self.client.post(
+            '/api/payments/',
+            {
+                'rental': self.rental.pk,
+                'amount': '150000.00',
+                'method': Payment.Method.MOBILE_MONEY,
+                'status': Payment.Status.PENDING,
+                'external_transaction_reference': 'PAY-PRICING-002',
+            },
+        )
+        summary_response = self.client.get(
+            f'/api/payments/rental/{self.rental.pk}/summary/'
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(summary_response.data['total_completed_payments'], '0.00')
+        self.assertEqual(summary_response.data['outstanding_balance'], '150000.00')
+        self.assertEqual(
+            summary_response.data['payment_completion_status'],
+            'UNPAID',
+        )

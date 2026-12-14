@@ -34,6 +34,23 @@ class RentalPermission(BasePermission):
             return is_rental_staff(request.user)
         if view.action in {'collect', 'return_vehicle', 'cancel'}:
             return is_rental_staff(request.user)
+        if view.action in {'pricing', 'financial_summary'}:
+            return is_rental_staff(request.user) or is_rental_customer(request.user)
+        if view.action == 'charges':
+            if request.method == 'GET':
+                return is_rental_staff(request.user) or is_rental_customer(request.user)
+            return is_rental_staff(request.user)
+        if view.action in {'list', 'retrieve'}:
+            return is_rental_staff(request.user) or is_rental_customer(request.user)
+        return False
+
+
+class RentalChargePermission(BasePermission):
+    def has_permission(self, request, view):
+        if not request.user or not request.user.is_authenticated:
+            return False
+        if view.action in {'create', 'void'}:
+            return is_rental_staff(request.user)
         if view.action in {'list', 'retrieve'}:
             return is_rental_staff(request.user) or is_rental_customer(request.user)
         return False

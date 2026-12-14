@@ -5,7 +5,12 @@ from rest_framework import serializers
 
 from bookings.models import Booking
 
-from .models import Rental, scheduled_collection_at, scheduled_return_at
+from .models import (
+    Rental,
+    RentalCharge,
+    scheduled_collection_at,
+    scheduled_return_at,
+)
 
 
 class RentalSerializer(serializers.ModelSerializer):
@@ -44,6 +49,7 @@ class RentalSerializer(serializers.ModelSerializer):
             'vehicle_make',
             'vehicle_model',
             'status',
+            'daily_rate_snapshot',
             'expected_collection_at',
             'actual_collection_at',
             'expected_return_at',
@@ -75,6 +81,7 @@ class RentalSerializer(serializers.ModelSerializer):
             'vehicle_make',
             'vehicle_model',
             'status',
+            'daily_rate_snapshot',
             'expected_collection_at',
             'actual_collection_at',
             'expected_return_at',
@@ -126,6 +133,7 @@ class RentalSerializer(serializers.ModelSerializer):
 
             rental = Rental(
                 booking=booking,
+                daily_rate_snapshot=booking.vehicle.daily_rental_rate,
                 expected_collection_at=scheduled_collection_at(booking),
                 expected_return_at=scheduled_return_at(booking),
             )
@@ -168,3 +176,115 @@ class ReturnSerializer(serializers.Serializer):
                 {'damage_description': 'Describe the reported damage.'}
             )
         return attrs
+
+
+class RentalChargeSerializer(serializers.ModelSerializer):
+    rental_reference = serializers.CharField(
+        source='rental.rental_reference', read_only=True
+    )
+    recorded_by_username = serializers.CharField(
+        source='recorded_by.username', read_only=True
+    )
+    voided_by_username = serializers.CharField(
+        source='voided_by.username', read_only=True, allow_null=True
+    )
+
+    class Meta:
+        model = RentalCharge
+        fields = [
+            'id',
+            'rental',
+            'rental_reference',
+            'description',
+            'category',
+            'amount',
+            'currency',
+            'status',
+            'recorded_by',
+            'recorded_by_username',
+            'recorded_at',
+            'voided_by',
+            'voided_by_username',
+            'voided_at',
+            'void_reason',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = [
+            'id',
+            'rental_reference',
+            'currency',
+            'status',
+            'recorded_by',
+            'recorded_by_username',
+            'recorded_at',
+            'voided_by',
+            'voided_by_username',
+            'voided_at',
+            'void_reason',
+            'created_at',
+            'updated_at',
+        ]
+
+    def validate(self, attrs):
+        rental = attrs.get('rental')
+        if rental and rental.status == Rental.Status.CANCELLED:
+            raise serializers.ValidationError(
+                {'rental': 'Charges cannot be recorded against a cancelled rental.'}
+            )
+        return attrs
+
+    def create(self, validated_data):
+        recorded_by = validated_data.pop('recorded_by')
+        rental_id = validated_data['rental'].pk
+        with transaction.atomic():
+            rental = Rental.objects.select_for_update().get(pk=rental_id)
+            if rental.status == Rental.Status.CANCELLED:
+                raise serializers.ValidationError(
+                    {'rental': 'Charges cannot be recorded against a cancelled rental.'}
+                )
+            charge = RentalCharge(recorded_by=recorded_by, **validated_data)
+            try:
+                charge.full_clean()
+            except DjangoValidationError as error:
+                raise serializers.ValidationError(error.message_dict)
+            charge.save()
+            return charge
+
+
+class ChargeVoidSerializer(serializers.Serializer):
+    void_reason = serializers.CharField()
+
+
+class RentalPricingSerializer(serializers.Serializer):
+    rental = serializers.IntegerField()
+    rental_reference = serializers.CharField()
+    currency = serializers.CharField()
+    daily_rate_snapshot = serializers.DecimalField(
+        max_digits=10, decimal_places=2, allow_null=True
+    )
+    actual_collection_at = serializers.DateTimeField(allow_null=True)
+    actual_return_at = serializers.DateTimeField(allow_null=True)
+    elapsed_seconds = serializers.IntegerField(allow_null=True)
+    chargeable_days = serializers.IntegerField(allow_null=True)
+    base_rental_charge = serializers.DecimalField(
+        max_digits=12, decimal_places=2, allow_null=True
+    )
+    total_additional_charges = serializers.DecimalField(
+        max_digits=12, decimal_places=2
+    )
+    total_rental_amount = serializers.DecimalField(
+        max_digits=12, decimal_places=2, allow_null=True
+    )
+    total_completed_payments = serializers.DecimalField(
+        max_digits=12, decimal_places=2
+    )
+    outstanding_balance = serializers.DecimalField(
+        max_digits=12, decimal_places=2, allow_null=True
+    )
+    payment_completion_status = serializers.CharField()
+    pricing_available = serializers.BooleanField()
+
+
+class RentalFinancialSummarySerializer(RentalPricingSerializer):
+    pass

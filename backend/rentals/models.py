@@ -1,4 +1,5 @@
 from datetime import datetime, time
+from decimal import Decimal
 from uuid import uuid4
 
 from django.conf import settings
@@ -46,6 +47,13 @@ class Rental(models.Model):
         max_length=9,
         choices=Status.choices,
         default=Status.SCHEDULED,
+    )
+    daily_rate_snapshot = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0)],
     )
     expected_collection_at = models.DateTimeField()
     actual_collection_at = models.DateTimeField(null=True, blank=True)
@@ -122,6 +130,14 @@ class Rental(models.Model):
                 {'booking': 'A rental can only be created from an approved booking.'}
             )
         if (
+            self.expected_collection_at
+            and self.expected_return_at
+            and self.expected_return_at <= self.expected_collection_at
+        ):
+            raise ValidationError(
+                {'expected_return_at': 'Expected return time must be later than collection time.'}
+            )
+        if (
             self.actual_collection_at
             and self.actual_return_at
             and self.actual_return_at < self.actual_collection_at
@@ -144,3 +160,81 @@ class Rental(models.Model):
 
     def __str__(self):
         return f'{self.rental_reference} - {self.booking.vehicle.registration_number}'
+
+
+class RentalCharge(models.Model):
+    class Currency(models.TextChoices):
+        MWK = 'MWK', 'Malawi Kwacha'
+
+    class Category(models.TextChoices):
+        FUEL = 'FUEL', 'Fuel'
+        CLEANING = 'CLEANING', 'Cleaning'
+        DAMAGE = 'DAMAGE', 'Damage'
+        OTHER = 'OTHER', 'Other'
+
+    class Status(models.TextChoices):
+        ACTIVE = 'ACTIVE', 'Active'
+        VOIDED = 'VOIDED', 'Voided'
+
+    rental = models.ForeignKey(
+        Rental,
+        on_delete=models.PROTECT,
+        related_name='charges',
+    )
+    description = models.CharField(max_length=255)
+    category = models.CharField(max_length=8, choices=Category.choices)
+    amount = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal('0.01'))],
+    )
+    currency = models.CharField(
+        max_length=3,
+        choices=Currency.choices,
+        default='MWK',
+    )
+    status = models.CharField(
+        max_length=6,
+        choices=Status.choices,
+        default=Status.ACTIVE,
+    )
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name='recorded_rental_charges',
+    )
+    recorded_at = models.DateTimeField(default=timezone.now)
+    voided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name='voided_rental_charges',
+        null=True,
+        blank=True,
+    )
+    voided_at = models.DateTimeField(null=True, blank=True)
+    void_reason = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-recorded_at', '-created_at']
+        indexes = [
+            models.Index(fields=['rental', 'status']),
+            models.Index(fields=['category']),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(amount__gt=0),
+                name='rental_charge_amount_positive',
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.amount is not None and self.amount <= 0:
+            raise ValidationError({'amount': 'Charge amount must be greater than zero.'})
+        if self.status == self.Status.VOIDED and not self.void_reason.strip():
+            raise ValidationError({'void_reason': 'A void reason is required.'})
+
+    def __str__(self):
+        return f'{self.rental.rental_reference} - {self.description} - MWK {self.amount}'
