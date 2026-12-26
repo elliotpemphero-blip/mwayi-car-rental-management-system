@@ -7,6 +7,7 @@ import { AccessDeniedPage } from '../pages/AccessDeniedPage';
 import { DashboardPlaceholder } from '../pages/DashboardPlaceholder';
 import { CustomerDashboard, type CustomerDashboardView } from '../pages/CustomerDashboard';
 import { EmployeeBookingDetailsPage, EmployeeBookingsPage } from '../pages/EmployeeBookingsPage';
+import { EmployeeVehicleFormPage, EmployeeVehicleListPage } from '../pages/EmployeeVehiclePages';
 import {
   CustomerBookingDetailsPage,
   CustomerBookingFormPage,
@@ -24,6 +25,8 @@ export function AppRoutes() {
       <Route path="register" element={<RegisterPage />} />
       <Route path="access-denied" element={<AccessDeniedPage />} />
       <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'EMPLOYEE', 'CUSTOMER']}><AppShell /></ProtectedRoute>}>
+        <Route path="dashboard/vehicles/new" element={<ProtectedRoute allowedRoles={['EMPLOYEE', 'ADMIN']}><EmployeeVehicleFormPage /></ProtectedRoute>} />
+        <Route path="dashboard/vehicles/manage/:vehicleId" element={<ProtectedRoute allowedRoles={['EMPLOYEE', 'ADMIN']}><EmployeeVehicleFormPage /></ProtectedRoute>} />
         <Route path="dashboard/vehicles/:vehicleId" element={<ProtectedRoute allowedRoles={['CUSTOMER']}><CustomerVehicleDetailsPage /></ProtectedRoute>} />
         <Route path="dashboard/bookings/new" element={<ProtectedRoute allowedRoles={['CUSTOMER']}><CustomerBookingFormPage /></ProtectedRoute>} />
         <Route path="dashboard/bookings/:bookingId" element={<ProtectedRoute allowedRoles={['CUSTOMER']}><CustomerBookingDetailsPage /></ProtectedRoute>} />
@@ -47,7 +50,11 @@ function DashboardRoute() {
     return <CustomerDashboard view={(section ?? 'overview') as CustomerDashboardView} />;
   }
   if (currentUser?.role === 'EMPLOYEE') {
+    if (section === 'vehicles') return <EmployeeVehicleListPage />;
     return section === 'bookings' || section === undefined ? <EmployeeBookingsPage /> : <Navigate to="/dashboard" replace />;
+  }
+  if (currentUser?.role === 'ADMIN' && section === 'vehicles') {
+    return <EmployeeVehicleListPage />;
   }
   return section ? <Navigate to="/dashboard" replace /> : <DashboardPlaceholder />;
 }

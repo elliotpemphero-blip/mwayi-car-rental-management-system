@@ -17,6 +17,44 @@ export function getAvailableVehicle(vehicleId: number) {
   return authenticatedApiRequest<Vehicle>(`/vehicles/${vehicleId}/`);
 }
 
+export type VehicleInput = {
+  registration_number: string;
+  make: string;
+  model: string;
+  year_of_manufacture: number;
+  colour?: string;
+  transmission: Vehicle['transmission'];
+  fuel_type: Vehicle['fuel_type'];
+  seating_capacity: number;
+  daily_rental_rate: string;
+  status: Vehicle['status'];
+  description?: string;
+};
+
+export function getStaffVehicles(status?: Vehicle['status']) {
+  return authenticatedApiRequest<Vehicle[]>('/vehicles/', {
+    query: status ? { status } : undefined,
+  });
+}
+
+export function getStaffVehicle(vehicleId: number) {
+  return authenticatedApiRequest<Vehicle>(`/vehicles/${vehicleId}/`);
+}
+
+export function createVehicle(input: VehicleInput) {
+  return authenticatedApiRequest<Vehicle, VehicleInput>('/vehicles/', {
+    method: 'POST',
+    body: input,
+  });
+}
+
+export function updateVehicle(vehicleId: number, input: Partial<VehicleInput>) {
+  return authenticatedApiRequest<Vehicle, Partial<VehicleInput>>(`/vehicles/${vehicleId}/`, {
+    method: 'PATCH',
+    body: input,
+  });
+}
+
 export type CreateBookingInput = {
   vehicle: number;
   pickup_date: string;

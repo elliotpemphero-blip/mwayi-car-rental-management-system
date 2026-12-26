@@ -15,4 +15,5 @@ export const primaryNavigation: NavigationItem[] = [
 export const employeeNavigation: NavigationItem[] = [
   { label: 'Dashboard', path: '/dashboard', icon: '⌂' },
   { label: 'Booking requests', path: '/dashboard/bookings', icon: '▤' },
+  { label: 'Vehicles', path: '/dashboard/vehicles', icon: '▰' },
 ];
