@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 
 import { useAuth } from '../features/auth/useAuth';
 import { getSessionGeneration, isCurrentAuthSession } from '../features/auth/session';
@@ -55,11 +56,12 @@ function SectionState({ loading, error, onRetry }: { loading: boolean; error: st
 }
 
 function BookingList({ bookings }: { bookings: Booking[] }) {
-  if (bookings.length === 0) return <div className="customer-empty"><p>You haven’t made any bookings yet.</p><a className="button" href="#vehicles">Browse available vehicles</a></div>;
-  return <div className="booking-list">{bookings.slice(0, 5).map((booking) => (
+  if (bookings.length === 0) return <div className="customer-empty"><p>You haven’t made any bookings yet.</p><Link className="button" to="/dashboard/vehicles">Browse available vehicles</Link></div>;
+  return <div className="booking-list">{bookings.map((booking) => (
     <article className="booking-row" key={booking.id}>
-      <div><strong>{booking.vehicle_make} {booking.vehicle_model}</strong><span>{asDate(booking.pickup_date)} – {asDate(booking.return_date)}</span></div>
+      <div><strong>{booking.vehicle_make} {booking.vehicle_model}</strong><span>{asDate(booking.pickup_date)} – {asDate(booking.return_date)}</span><small><span className="booking-row__reference">{booking.booking_reference}</span> · Requested {asDate(booking.created_at)}</small></div>
       <span className={`status-pill status-pill--${booking.status.toLowerCase()}`}>{statusLabel(booking.status)}</span>
+      <Link className="booking-row__link" to={`/dashboard/bookings/${booking.id}`}>View details</Link>
     </article>
   ))}</div>;
 }
@@ -68,9 +70,9 @@ function VehicleCard({ vehicle }: { vehicle: Vehicle }) {
   return <article className="vehicle-card">
     <div className="vehicle-card__art" aria-hidden="true"><span>{vehicle.make.slice(0, 1)}{vehicle.model.slice(0, 1)}</span></div>
     <div className="vehicle-card__content"><h3>{vehicle.make} {vehicle.model}</h3>
-      <p>{vehicle.year_of_manufacture} · {statusLabel(vehicle.transmission)} · {vehicle.seating_capacity} seats</p>
+      <p>{vehicle.registration_number} · {vehicle.year_of_manufacture} · {statusLabel(vehicle.transmission)} · {vehicle.seating_capacity} seats</p>
       <div className="vehicle-card__bottom"><strong>{asMoney(vehicle.daily_rental_rate, vehicle.currency)}<small> / day</small></strong><span className="availability"><i /> Available</span></div>
-      <details className="vehicle-card__details"><summary>View vehicle</summary><p>{vehicle.description || `${statusLabel(vehicle.fuel_type)} vehicle with ${vehicle.seating_capacity} seats.`}</p></details>
+      <div className="vehicle-card__actions"><Link to={`/dashboard/vehicles/${vehicle.id}`}>View details</Link><Link to={`/dashboard/bookings/new?vehicle=${vehicle.id}`}>Request booking</Link></div>
     </div>
   </article>;
 }
@@ -79,6 +81,7 @@ export type CustomerDashboardView = 'overview' | 'vehicles' | 'bookings' | 'rent
 
 export function CustomerDashboard({ view = 'overview' }: { view?: CustomerDashboardView }) {
   const { currentUser } = useAuth();
+  const [searchParams] = useSearchParams();
   const [data, setData] = useState<DashboardData>(initialData);
   const [showAllBookings, setShowAllBookings] = useState(false);
   const [showAllVehicles, setShowAllVehicles] = useState(false);
@@ -154,6 +157,8 @@ export function CustomerDashboard({ view = 'overview' }: { view?: CustomerDashbo
         </article>;
       })}
     </section>}
+
+    {view === 'bookings' && searchParams.has('created') && <p className="form-success" role="status">Booking request submitted. Your new booking appears below.</p>}
 
     <div className={`customer-content-grid${view === 'overview' ? '' : ' customer-content-grid--single'}`}>
       {(view === 'overview' || view === 'bookings') && <>

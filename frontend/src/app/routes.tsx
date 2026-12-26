@@ -6,6 +6,11 @@ import { useAuth } from '../features/auth/useAuth';
 import { AccessDeniedPage } from '../pages/AccessDeniedPage';
 import { DashboardPlaceholder } from '../pages/DashboardPlaceholder';
 import { CustomerDashboard, type CustomerDashboardView } from '../pages/CustomerDashboard';
+import {
+  CustomerBookingDetailsPage,
+  CustomerBookingFormPage,
+  CustomerVehicleDetailsPage,
+} from '../pages/CustomerBookingPages';
 import { LandingPage } from '../pages/LandingPage';
 import { LoginPage } from '../pages/LoginPage';
 import { RegisterPage } from '../pages/RegisterPage';
@@ -18,6 +23,9 @@ export function AppRoutes() {
       <Route path="register" element={<RegisterPage />} />
       <Route path="access-denied" element={<AccessDeniedPage />} />
       <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'EMPLOYEE', 'CUSTOMER']}><AppShell /></ProtectedRoute>}>
+        <Route path="dashboard/vehicles/:vehicleId" element={<ProtectedRoute allowedRoles={['CUSTOMER']}><CustomerVehicleDetailsPage /></ProtectedRoute>} />
+        <Route path="dashboard/bookings/new" element={<ProtectedRoute allowedRoles={['CUSTOMER']}><CustomerBookingFormPage /></ProtectedRoute>} />
+        <Route path="dashboard/bookings/:bookingId" element={<ProtectedRoute allowedRoles={['CUSTOMER']}><CustomerBookingDetailsPage /></ProtectedRoute>} />
         <Route path="dashboard" element={<DashboardRoute />} />
         <Route path="dashboard/:section" element={<DashboardRoute />} />
       </Route>

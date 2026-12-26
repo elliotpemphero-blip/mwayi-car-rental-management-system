@@ -13,6 +13,36 @@ export function getAvailableVehicles() {
   return authenticatedApiRequest<Vehicle[]>('/vehicles/');
 }
 
+export function getAvailableVehicle(vehicleId: number) {
+  return authenticatedApiRequest<Vehicle>(`/vehicles/${vehicleId}/`);
+}
+
+export type CreateBookingInput = {
+  vehicle: number;
+  pickup_date: string;
+  return_date: string;
+  pickup_location?: string;
+  return_location?: string;
+  customer_notes?: string;
+};
+
+export function createCustomerBooking(input: CreateBookingInput) {
+  return authenticatedApiRequest<Booking, CreateBookingInput>('/bookings/', {
+    method: 'POST',
+    body: input,
+  });
+}
+
+export function getCustomerBooking(bookingId: number) {
+  return authenticatedApiRequest<Booking>(`/bookings/${bookingId}/`);
+}
+
+export function cancelCustomerBooking(bookingId: number) {
+  return authenticatedApiRequest<Booking>(`/bookings/${bookingId}/cancel/`, {
+    method: 'POST',
+  });
+}
+
 export function getCustomerPayments() {
   return authenticatedApiRequest<Payment[]>('/payments/');
 }

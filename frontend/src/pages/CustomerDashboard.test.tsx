@@ -26,7 +26,7 @@ const authValue = {
 };
 
 function renderDashboard() {
-  return render(<AuthContext.Provider value={authValue}><CustomerDashboard /></AuthContext.Provider>);
+  return render(<MemoryRouter><AuthContext.Provider value={authValue}><CustomerDashboard /></AuthContext.Provider></MemoryRouter>);
 }
 
 function emptyApi() {
@@ -61,7 +61,8 @@ describe('CustomerDashboard', () => {
     expect(screen.getByText('Active rentals').parentElement).toHaveTextContent('1');
     expect(screen.getByText('Toyota Aqua')).toBeInTheDocument();
     expect(screen.getAllByText('Honda Fit')).toHaveLength(2);
-    expect(screen.getByText('View vehicle')).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'View details' }).some((link) => link.getAttribute('href') === '/dashboard/vehicles/5')).toBe(true);
+    expect(screen.getByRole('link', { name: 'Request booking' })).toHaveAttribute('href', '/dashboard/bookings/new?vehicle=5');
   });
 
   it('shows helpful empty booking, rental, vehicle and payment states', async () => {
@@ -113,7 +114,7 @@ describe('CustomerDashboard', () => {
       ]);
     const view = renderDashboard();
     const newUser = { ...user, username: 'another-customer', first_name: 'Other', last_name: 'Customer' };
-    view.rerender(<AuthContext.Provider value={{ ...authValue, currentUser: newUser }}><CustomerDashboard /></AuthContext.Provider>);
+    view.rerender(<MemoryRouter><AuthContext.Provider value={{ ...authValue, currentUser: newUser }}><CustomerDashboard /></AuthContext.Provider></MemoryRouter>);
 
     expect(await screen.findByText('Honda Fit')).toBeInTheDocument();
     resolveOldBookings([
