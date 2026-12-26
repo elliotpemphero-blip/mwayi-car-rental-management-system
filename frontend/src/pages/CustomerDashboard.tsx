@@ -163,7 +163,7 @@ export function CustomerDashboard({ view = 'overview' }: { view?: CustomerDashbo
     <div className={`customer-content-grid${view === 'overview' ? '' : ' customer-content-grid--single'}`}>
       {(view === 'overview' || view === 'bookings') && <>
       <section className="customer-panel customer-panel--wide" id="bookings">
-        <div className="panel-heading"><div><p className="eyebrow">Your activity</p><h2>{view === 'bookings' || showAllBookings ? 'All bookings' : 'Recent bookings'}</h2></div>{view === 'overview' && (data.bookings.data?.length ?? 0) > 5 && <button className="text-button" onClick={() => setShowAllBookings((visible) => !visible)}>{showAllBookings ? 'Show recent' : 'View all'}</button>}</div>
+        <div className="panel-heading"><div><p className="eyebrow">Your activity</p><h2>{view === 'bookings' || showAllBookings ? 'All bookings' : 'Recent bookings'}</h2></div>{view === 'bookings' ? <button className="text-button" onClick={load} disabled={data.bookings.loading}>Refresh booking status</button> : view === 'overview' && (data.bookings.data?.length ?? 0) > 5 && <button className="text-button" onClick={() => setShowAllBookings((visible) => !visible)}>{showAllBookings ? 'Show recent' : 'View all'}</button>}</div>
         <SectionState loading={data.bookings.loading} error={data.bookings.error} onRetry={load} />
         {!data.bookings.loading && !data.bookings.error && <BookingList bookings={view === 'bookings' || showAllBookings ? data.bookings.data ?? [] : (data.bookings.data ?? []).slice(0, 5)} />}
       </section>

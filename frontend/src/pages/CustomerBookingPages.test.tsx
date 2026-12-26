@@ -177,4 +177,15 @@ describe('customer booking workflow', () => {
     expect(cancelCustomerBooking).toHaveBeenCalledWith(24);
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Cancel booking request' })).not.toBeInTheDocument());
   });
+
+  it('refreshes an approved or rejected status from the customer booking API', async () => {
+    vi.mocked(getCustomerBooking)
+      .mockResolvedValueOnce(booking as never)
+      .mockResolvedValueOnce({ ...booking, status: 'REJECTED', review_notes: 'Dates are unavailable.' } as never);
+    renderAt('/dashboard/bookings/24');
+    expect(await screen.findByText('Pending')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh booking status' }));
+    expect(await screen.findByText('Rejected')).toBeInTheDocument();
+    expect(screen.getByText('Dates are unavailable.')).toBeInTheDocument();
+  });
 });

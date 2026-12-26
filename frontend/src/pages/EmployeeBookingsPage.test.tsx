@@ -3,12 +3,14 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthContext } from '../features/auth/context';
+import { AppRoutes } from '../app/routes';
 import {
   approveBooking,
   getStaffBooking,
   getStaffBookings,
   rejectBooking,
 } from '../features/customerDashboard/service';
+import { ApiRequestError } from '../types/api';
 import { EmployeeBookingDetailsPage, EmployeeBookingsPage } from './EmployeeBookingsPage';
 
 vi.mock('../features/customerDashboard/service', () => ({
@@ -28,6 +30,13 @@ const authValue = {
   login: vi.fn(),
   register: vi.fn(),
   logout: vi.fn(),
+};
+const adminAuthValue = {
+  ...authValue,
+  currentUser: {
+    username: 'admin', first_name: 'Mwayi', last_name: 'Admin',
+    email: 'admin@example.com', role: 'ADMIN' as const,
+  },
 };
 
 const pendingBooking = {
@@ -79,6 +88,20 @@ describe('EmployeeBookingsPage', () => {
     await waitFor(() => expect(getStaffBookings).toHaveBeenCalledWith('APPROVED'));
   });
 
+  it('provides administrators a navigation path to review bookings', async () => {
+    render(
+      <AuthContext.Provider value={adminAuthValue}>
+        <MemoryRouter initialEntries={['/dashboard']}>
+          <AppRoutes />
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    );
+    fireEvent.click(screen.getByRole('link', { name: 'Booking requests' }));
+    expect(await screen.findByRole('heading', { name: 'Booking requests' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'Review details' }));
+    expect(await screen.findByRole('button', { name: 'Approve booking' })).toBeInTheDocument();
+  });
+
   it('shows booking details and customer information', async () => {
     render(
       <AuthContext.Provider value={authValue}>
@@ -122,5 +145,25 @@ describe('EmployeeBookingsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reject booking' }));
     expect(await screen.findByText('Booking rejected. The customer will see its new status.')).toBeInTheDocument();
     expect(rejectBooking).toHaveBeenCalledWith(24, 'Dates need clarification.');
+  });
+
+  it('shows backend approval conflicts and leaves the request pending', async () => {
+    vi.mocked(approveBooking).mockRejectedValueOnce(new ApiRequestError('Bad Request', {
+      kind: 'http',
+      status: 400,
+      details: { vehicle: ['Another approved booking conflicts with these dates.'] },
+      fieldErrors: { vehicle: ['Another approved booking conflicts with these dates.'] },
+    }));
+    render(
+      <AuthContext.Provider value={authValue}>
+        <MemoryRouter initialEntries={['/dashboard/bookings/manage/24']}>
+          <Routes><Route path="/dashboard/bookings/manage/:bookingId" element={<EmployeeBookingDetailsPage />} /></Routes>
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    );
+    await screen.findByRole('heading', { name: 'Toyota Corolla' });
+    fireEvent.click(screen.getByRole('button', { name: 'Approve booking' }));
+    expect(await screen.findByText('Another approved booking conflicts with these dates.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Approve booking' })).toBeInTheDocument();
   });
 });

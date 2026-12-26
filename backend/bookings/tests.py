@@ -292,6 +292,11 @@ class BookingReviewApiTests(BookingTestDataMixin, APITestCase):
         self.vehicle.refresh_from_db()
         self.assertEqual(self.vehicle.status, Vehicle.Status.AVAILABLE)
 
+        self.authenticate(self.customer)
+        customer_bookings = self.client.get('/api/bookings/')
+        self.assertEqual(customer_bookings.status_code, status.HTTP_200_OK)
+        self.assertEqual(customer_bookings.data[0]['status'], Booking.Status.APPROVED)
+
     def test_admin_can_approve_a_pending_booking(self):
         booking = self.create_booking(self.customer, self.vehicle)
         self.authenticate(self.admin)
@@ -302,6 +307,23 @@ class BookingReviewApiTests(BookingTestDataMixin, APITestCase):
         booking.refresh_from_db()
         self.assertEqual(booking.status, Booking.Status.APPROVED)
         self.assertEqual(booking.reviewer, self.admin)
+
+    def test_customer_can_see_approved_and_rejected_statuses_after_staff_review(self):
+        approved = self.create_booking(self.customer, self.vehicle, start_offset=3)
+        rejected = self.create_booking(self.customer, self.vehicle, start_offset=10)
+        self.authenticate(self.employee)
+
+        approved_response = self.client.post(f'/api/bookings/{approved.pk}/approve/')
+        rejected_response = self.client.post(f'/api/bookings/{rejected.pk}/reject/')
+        self.assertEqual(approved_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(rejected_response.status_code, status.HTTP_200_OK)
+
+        self.authenticate(self.customer)
+        response = self.client.get('/api/bookings/')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        status_by_id = {item['id']: item['status'] for item in response.data}
+        self.assertEqual(status_by_id[approved.pk], Booking.Status.APPROVED)
+        self.assertEqual(status_by_id[rejected.pk], Booking.Status.REJECTED)
 
     def test_employee_can_reject_a_pending_booking(self):
         booking = self.create_booking(self.customer, self.vehicle)

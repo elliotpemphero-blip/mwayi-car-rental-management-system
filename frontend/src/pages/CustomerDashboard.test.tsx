@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -75,6 +75,22 @@ describe('CustomerDashboard', () => {
     expect(screen.getByText('No vehicles are currently available. Please check back soon.')).toBeInTheDocument();
     expect(screen.getByText('No payments recorded yet.')).toBeInTheDocument();
     expect(screen.getByText(/170,000/)).toBeInTheDocument();
+  });
+
+  it('refreshes an updated approval status from the customer bookings API', async () => {
+    api.getCustomerBookings
+      .mockResolvedValueOnce([
+        { id: 31, booking_reference: 'MCR-31', vehicle_make: 'Toyota', vehicle_model: 'Vitz', pickup_date: '2027-01-02', return_date: '2027-01-04', status: 'PENDING', created_at: '2026-12-20' },
+      ])
+      .mockResolvedValueOnce([
+        { id: 31, booking_reference: 'MCR-31', vehicle_make: 'Toyota', vehicle_model: 'Vitz', pickup_date: '2027-01-02', return_date: '2027-01-04', status: 'APPROVED', created_at: '2026-12-20' },
+      ]);
+    render(<MemoryRouter initialEntries={['/dashboard/bookings']}><AuthContext.Provider value={authValue}><AppRoutes /></AuthContext.Provider></MemoryRouter>);
+    const bookingSection = screen.getByRole('heading', { name: 'All bookings' }).closest('section');
+    expect(await within(bookingSection as HTMLElement).findByText('Pending')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh booking status' }));
+    expect(await within(bookingSection as HTMLElement).findByText('Approved')).toBeInTheDocument();
+    expect(api.getCustomerBookings).toHaveBeenCalledTimes(2);
   });
 
   it('displays payment totals from payment records and the backend balance summary', async () => {

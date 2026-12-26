@@ -166,6 +166,31 @@ class RentalCreationApiTests(RentalTestDataMixin, APITestCase):
         self.assertEqual(rental.booking.vehicle, self.vehicle)
         self.assertEqual(self.vehicle.status, Vehicle.Status.AVAILABLE)
 
+    def test_approved_booking_can_be_used_to_create_rental(self):
+        booking = self.create_booking(
+            self.customer,
+            self.vehicle,
+            status=Booking.Status.PENDING,
+        )
+        self.authenticate(self.employee)
+
+        approval_response = self.client.post(
+            f'/api/bookings/{booking.pk}/approve/',
+            {'review_notes': 'Approved for rental.'},
+        )
+        self.assertEqual(approval_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(approval_response.data['status'], Booking.Status.APPROVED)
+
+        rental_response = self.client.post(
+            '/api/rentals/',
+            self.create_payload(booking),
+        )
+
+        self.assertEqual(rental_response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(rental_response.data['booking'], booking.pk)
+        self.assertEqual(rental_response.data['status'], Rental.Status.SCHEDULED)
+        self.assertEqual(rental_response.data['daily_rate_snapshot'], '75000.00')
+
     def test_admin_can_create_rental_and_duplicate_creation_is_rejected(self):
         booking = self.create_booking(self.customer, self.vehicle)
         self.authenticate(self.admin)

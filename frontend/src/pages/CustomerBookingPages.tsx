@@ -288,6 +288,7 @@ export function CustomerBookingDetailsPage() {
       <h2 id="booking-detail-title">{booking.vehicle_make} {booking.vehicle_model}</h2>
       <p className="booking-reference">Reference: {booking.booking_reference}</p>
       <span className={statusClass(booking.status)}>{statusText(booking.status)}</span>
+      <button className="text-button booking-status-refresh" type="button" onClick={() => setAttempt((value) => value + 1)}>Refresh booking status</button>
       <dl className="vehicle-detail-grid booking-detail-grid">
         <div><dt>Rental start</dt><dd>{dateLabel(booking.pickup_date)}</dd></div>
         <div><dt>Rental end</dt><dd>{dateLabel(booking.return_date)}</dd></div>

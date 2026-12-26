@@ -63,5 +63,8 @@ function DashboardRoute() {
   if (currentUser?.role === 'ADMIN' && section === 'rentals') {
     return <EmployeeRentalListPage />;
   }
+  if (currentUser?.role === 'ADMIN' && section === 'bookings') {
+    return <EmployeeBookingsPage />;
+  }
   return section ? <Navigate to="/dashboard" replace /> : <DashboardPlaceholder />;
 }
