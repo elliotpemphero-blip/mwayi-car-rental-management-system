@@ -144,7 +144,7 @@ class BookingViewSet(viewsets.ModelViewSet):
 
     def _locked_booking(self, pk):
         try:
-            return Booking.objects.select_for_update().select_related(
+            return Booking.objects.select_for_update(of=('self',)).select_related(
                 'customer', 'vehicle', 'reviewer'
             ).get(pk=pk)
         except Booking.DoesNotExist:

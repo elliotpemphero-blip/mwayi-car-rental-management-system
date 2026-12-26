@@ -276,6 +276,7 @@ class BookingReviewApiTests(BookingTestDataMixin, APITestCase):
 
     def test_employee_can_approve_and_records_review_without_changing_vehicle_status(self):
         booking = self.create_booking(self.customer, self.vehicle)
+        self.assertIsNone(booking.reviewer_id)
         self.authenticate(self.employee)
 
         response = self.client.post(
@@ -361,9 +362,16 @@ class BookingReviewApiTests(BookingTestDataMixin, APITestCase):
         )
         self.authenticate(self.employee)
 
+        approved_approval_response = self.client.post(
+            f'/api/bookings/{approved.pk}/approve/'
+        )
         approved_response = self.client.post(f'/api/bookings/{approved.pk}/reject/')
         rejected_response = self.client.post(f'/api/bookings/{rejected.pk}/approve/')
 
+        self.assertEqual(
+            approved_approval_response.status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
         self.assertEqual(approved_response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(rejected_response.status_code, status.HTTP_400_BAD_REQUEST)
 
