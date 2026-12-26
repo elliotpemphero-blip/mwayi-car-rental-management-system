@@ -6,6 +6,7 @@ import { useAuth } from '../features/auth/useAuth';
 import { AccessDeniedPage } from '../pages/AccessDeniedPage';
 import { DashboardPlaceholder } from '../pages/DashboardPlaceholder';
 import { CustomerDashboard, type CustomerDashboardView } from '../pages/CustomerDashboard';
+import { EmployeeBookingDetailsPage, EmployeeBookingsPage } from '../pages/EmployeeBookingsPage';
 import {
   CustomerBookingDetailsPage,
   CustomerBookingFormPage,
@@ -26,6 +27,7 @@ export function AppRoutes() {
         <Route path="dashboard/vehicles/:vehicleId" element={<ProtectedRoute allowedRoles={['CUSTOMER']}><CustomerVehicleDetailsPage /></ProtectedRoute>} />
         <Route path="dashboard/bookings/new" element={<ProtectedRoute allowedRoles={['CUSTOMER']}><CustomerBookingFormPage /></ProtectedRoute>} />
         <Route path="dashboard/bookings/:bookingId" element={<ProtectedRoute allowedRoles={['CUSTOMER']}><CustomerBookingDetailsPage /></ProtectedRoute>} />
+        <Route path="dashboard/bookings/manage/:bookingId" element={<ProtectedRoute allowedRoles={['EMPLOYEE', 'ADMIN']}><EmployeeBookingDetailsPage /></ProtectedRoute>} />
         <Route path="dashboard" element={<DashboardRoute />} />
         <Route path="dashboard/:section" element={<DashboardRoute />} />
       </Route>
@@ -41,7 +43,11 @@ function DashboardRoute() {
   if (section && !allowedSections.includes(section as typeof allowedSections[number])) {
     return <Navigate to="/dashboard" replace />;
   }
-  return currentUser?.role === 'CUSTOMER'
-    ? <CustomerDashboard view={(section ?? 'overview') as CustomerDashboardView} />
-    : section ? <Navigate to="/dashboard" replace /> : <DashboardPlaceholder />;
+  if (currentUser?.role === 'CUSTOMER') {
+    return <CustomerDashboard view={(section ?? 'overview') as CustomerDashboardView} />;
+  }
+  if (currentUser?.role === 'EMPLOYEE') {
+    return section === 'bookings' || section === undefined ? <EmployeeBookingsPage /> : <Navigate to="/dashboard" replace />;
+  }
+  return section ? <Navigate to="/dashboard" replace /> : <DashboardPlaceholder />;
 }

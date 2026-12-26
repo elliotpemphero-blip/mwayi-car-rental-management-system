@@ -11,3 +11,8 @@ export const primaryNavigation: NavigationItem[] = [
   { label: 'My rentals', path: '/dashboard/rentals', icon: '↗' },
   { label: 'Payments', path: '/dashboard/payments', icon: '$' },
 ];
+
+export const employeeNavigation: NavigationItem[] = [
+  { label: 'Dashboard', path: '/dashboard', icon: '⌂' },
+  { label: 'Booking requests', path: '/dashboard/bookings', icon: '▤' },
+];

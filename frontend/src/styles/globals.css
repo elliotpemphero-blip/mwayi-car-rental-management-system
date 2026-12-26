@@ -129,6 +129,26 @@ button, a { font: inherit; } a { color: inherit; text-decoration: none; }
 .booking-detail-grid__wide { grid-column: 1 / -1; }
 .button--danger { background: #9b2c2c; }
 .button--danger:hover { background: #7b2323; }
+.employee-bookings { width: min(100%, 1180px); margin: 0 auto; }
+.employee-bookings__heading { display: flex; align-items: end; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+.employee-bookings__heading h2 { margin: .35rem 0 .4rem; font-size: clamp(1.6rem, 3vw, 2.2rem); }
+.employee-bookings__heading p:not(.eyebrow) { margin: 0; color: var(--color-ink-soft); }
+.employee-bookings__count { padding: .55rem .75rem; border-radius: 99px; background: #fff3d6; color: #8c5b00; font-size: .78rem; }
+.employee-filter { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: 1rem; }
+.employee-filter__button { min-height: 2.35rem; padding: .5rem .75rem; border: 1px solid var(--color-border); border-radius: 99px; background: var(--color-surface); color: var(--color-ink-soft); cursor: pointer; }
+.employee-filter__button--active { border-color: var(--color-primary); background: #fff5e7; color: var(--color-primary-dark); font-weight: 800; }
+.employee-booking-list { display: grid; gap: .65rem; }
+.employee-booking-row { display: grid; grid-template-columns: minmax(180px, 1.2fr) minmax(180px, 1fr) auto auto; align-items: center; gap: 1rem; padding: 1rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
+.employee-booking-row__main { display: grid; gap: .28rem; }
+.employee-booking-row__main strong { font-size: .95rem; }
+.employee-booking-row__main p, .employee-booking-row__dates span { margin: 0; color: var(--color-ink-soft); font-size: .78rem; }
+.employee-empty { min-height: 8rem; place-items: center; }
+.booking-form textarea { width: 100%; padding: .75rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); resize: vertical; font: inherit; }
+@media (max-width: 800px) {
+  .employee-booking-row { grid-template-columns: 1fr auto; }
+  .employee-booking-row__dates { grid-column: 1 / -1; grid-row: 2; }
+  .employee-bookings__heading { align-items: flex-start; }
+}
 .payment-row { display: flex; justify-content: space-between; gap: .5rem; }
 .payment-row strong { font-size: .82rem; }
 .payment-row span { font-size: .78rem; }

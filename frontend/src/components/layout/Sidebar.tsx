@@ -1,13 +1,14 @@
 import { NavLink } from 'react-router-dom';
 
 import { appConfig } from '../../config/env';
-import { primaryNavigation } from '../../config/navigation';
+import { employeeNavigation, primaryNavigation } from '../../config/navigation';
 import { useAuth } from '../../features/auth/useAuth';
 
 export function Sidebar() {
   const { currentUser, logout } = useAuth();
   const isCustomer = currentUser?.role === 'CUSTOMER';
-  const items = isCustomer ? primaryNavigation : primaryNavigation.slice(0, 1);
+  const isEmployee = currentUser?.role === 'EMPLOYEE';
+  const items = isCustomer ? primaryNavigation : isEmployee ? employeeNavigation : primaryNavigation.slice(0, 1);
   return (
     <aside className="sidebar" aria-label="Primary navigation">
       <div className="brand">

@@ -43,6 +43,30 @@ export function cancelCustomerBooking(bookingId: number) {
   });
 }
 
+export function getStaffBookings(status?: Booking['status']) {
+  return authenticatedApiRequest<Booking[]>('/bookings/', {
+    query: status ? { status } : undefined,
+  });
+}
+
+export function getStaffBooking(bookingId: number) {
+  return authenticatedApiRequest<Booking>(`/bookings/${bookingId}/`);
+}
+
+export function approveBooking(bookingId: number, reviewNotes = '') {
+  return authenticatedApiRequest<Booking, { review_notes: string }>(`/bookings/${bookingId}/approve/`, {
+    method: 'POST',
+    body: { review_notes: reviewNotes },
+  });
+}
+
+export function rejectBooking(bookingId: number, reviewNotes = '') {
+  return authenticatedApiRequest<Booking, { review_notes: string }>(`/bookings/${bookingId}/reject/`, {
+    method: 'POST',
+    body: { review_notes: reviewNotes },
+  });
+}
+
 export function getCustomerPayments() {
   return authenticatedApiRequest<Payment[]>('/payments/');
 }
