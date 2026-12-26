@@ -168,6 +168,35 @@ button, a { font: inherit; } a { color: inherit; text-decoration: none; }
 @media (max-width: 1000px) { .employee-vehicle-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 800px) { .employee-vehicle-tools { grid-template-columns: 1fr; } .employee-vehicles__heading { align-items: flex-start; } }
 @media (max-width: 600px) { .employee-vehicles__heading { flex-direction: column; } .employee-vehicles__heading .button { width: 100%; } .employee-vehicle-grid { grid-template-columns: 1fr; } }
+.employee-rentals { width: min(100%, 1180px); margin: 0 auto; }
+.employee-rentals__heading { display: flex; align-items: end; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+.employee-rentals__heading h2 { margin: .35rem 0 .4rem; font-size: clamp(1.6rem, 3vw, 2.2rem); }
+.employee-rentals__heading p:not(.eyebrow) { margin: 0; color: var(--color-ink-soft); }
+.employee-rental-tools { display: grid; grid-template-columns: minmax(220px, 1fr) 220px; gap: .75rem; margin-bottom: 1rem; }
+.employee-rental-tools input, .employee-rental-tools select { width: 100%; min-height: 2.75rem; padding: .65rem .75rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: white; font: inherit; }
+.employee-rental-tools label:last-child { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .55rem; color: var(--color-ink-soft); font-size: .78rem; font-weight: 700; }
+.employee-rental-list { display: grid; gap: .65rem; }
+.employee-rental-row { display: grid; grid-template-columns: minmax(180px, 1.2fr) minmax(100px, .7fr) minmax(160px, 1fr) auto auto; align-items: center; gap: 1rem; padding: 1rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
+.employee-rental-row > div { display: grid; gap: .25rem; }
+.employee-rental-row > div > span { color: var(--color-ink-soft); font-size: .7rem; }
+.employee-rental-row > div > strong, .employee-rental-row > div > p { margin: 0; font-size: .78rem; }
+.employee-rental-row > div > p { color: var(--color-ink-soft); }
+.employee-rental-detail .vehicle-detail-grid { margin-bottom: 1rem; }
+.employee-pricing { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .55rem; margin: 1rem 0; }
+.employee-pricing div { display: grid; gap: .35rem; padding: .75rem; border-radius: var(--radius-sm); background: var(--color-background); }
+.employee-pricing span { color: var(--color-ink-soft); font-size: .68rem; }
+.employee-pricing strong { font-size: .78rem; }
+.employee-rental-action { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--color-border); }
+.employee-rental-action h3 { margin: 0 0 .75rem; }
+.employee-rental-action textarea { width: 100%; padding: .75rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); resize: vertical; font: inherit; }
+.employee-checkbox { display: flex; align-items: center; gap: .45rem; }
+.employee-checkbox input { width: auto; min-height: auto; }
+.employee-charge-list { display: grid; gap: .45rem; margin-bottom: .75rem; }
+.employee-charge-list article { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: .75rem; padding: .75rem; border-radius: var(--radius-sm); background: var(--color-background); }
+.employee-charge-list article > div { display: grid; gap: .2rem; }
+.employee-charge-list article span { color: var(--color-ink-soft); font-size: .72rem; }
+@media (max-width: 900px) { .employee-rental-row { grid-template-columns: 1fr 1fr auto; } .employee-rental-row > div:nth-child(3) { grid-column: 1 / 3; } .employee-pricing { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .employee-rentals__heading { align-items: flex-start; flex-direction: column; } .employee-rentals__heading .button { width: 100%; } .employee-rental-tools { grid-template-columns: 1fr; } .employee-rental-row { grid-template-columns: 1fr auto; } .employee-rental-row > div:nth-child(2), .employee-rental-row > div:nth-child(3) { grid-column: 1 / -1; } .employee-pricing { grid-template-columns: 1fr; } .employee-charge-list article { grid-template-columns: 1fr auto; } }
 @media (max-width: 800px) {
   .employee-booking-row { grid-template-columns: 1fr auto; }
   .employee-booking-row__dates { grid-column: 1 / -1; grid-row: 2; }

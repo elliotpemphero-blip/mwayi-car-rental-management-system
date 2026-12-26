@@ -55,6 +55,26 @@ export type Rental = {
   updated_at: string;
 };
 
+export type RentalCharge = {
+  id: number;
+  rental: number;
+  rental_reference: string;
+  description: string;
+  category: 'FUEL' | 'CLEANING' | 'DAMAGE' | 'OTHER';
+  amount: string;
+  currency: 'MWK';
+  status: 'ACTIVE' | 'VOIDED';
+  recorded_by: number;
+  recorded_by_username: string;
+  recorded_at: string;
+  voided_by: number | null;
+  voided_by_username: string | null;
+  voided_at: string | null;
+  void_reason: string;
+  created_at: string;
+  updated_at: string;
+};
+
 export type Vehicle = {
   id: number;
   registration_number: string;
