@@ -2,8 +2,12 @@ import { NavLink } from 'react-router-dom';
 
 import { appConfig } from '../../config/env';
 import { primaryNavigation } from '../../config/navigation';
+import { useAuth } from '../../features/auth/useAuth';
 
 export function Sidebar() {
+  const { currentUser, logout } = useAuth();
+  const isCustomer = currentUser?.role === 'CUSTOMER';
+  const items = isCustomer ? primaryNavigation : primaryNavigation.slice(0, 1);
   return (
     <aside className="sidebar" aria-label="Primary navigation">
       <div className="brand">
@@ -11,18 +15,21 @@ export function Sidebar() {
         <span><strong>{appConfig.appName}</strong><small>{appConfig.companyName}</small></span>
       </div>
       <nav className="sidebar__nav">
-        {primaryNavigation.map((item) => (
+        {items.map((item) => (
           <NavLink
             className={({ isActive }) => `nav-item${isActive ? ' nav-item--active' : ''}`}
-            end={item.path === '/'}
+            end={item.path === '/dashboard'}
             key={item.path}
             to={item.path}
           >
-            <span aria-hidden="true">{item.icon}</span>{item.label}
+            <span className="nav-item__icon" aria-hidden="true">{item.icon}</span><span className="nav-item__label">{item.label}</span>
           </NavLink>
         ))}
       </nav>
-      <div className="sidebar__footer">Operations workspace</div>
+      <div className="sidebar__footer">
+        <span>{isCustomer ? 'Customer account' : 'Operations workspace'}</span>
+        <button className="sidebar__logout" onClick={logout} type="button">Log out</button>
+      </div>
     </aside>
   );
 }

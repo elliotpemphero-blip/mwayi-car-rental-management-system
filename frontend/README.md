@@ -25,7 +25,24 @@ The backend uses JWT authentication with the `Authorization: Bearer <access-toke
 
 `src/services/api/client.ts` is the single request boundary. Feature services should call `apiRequest<ResponseType, RequestBody>(path, options)` rather than calling `fetch` directly. It supports JSON and `FormData` bodies, query parameters, custom headers, cancellation, empty/204 responses, non-JSON responses, and typed `ApiRequestError` instances for HTTP, network, and aborted-request failures.
 
-The current backend does not configure CORS. Because the Vite development server runs on port 5173 while Django runs on port 8000, browser API calls will require an approved backend CORS configuration in a later integration/deployment step. No backend changes were made in this stage.
+The backend is configured for the two local Vite origins in `backend/config/settings.py`; production origins must be supplied explicitly through the environment.
+
+## Authentication integration
+
+Authentication code lives under `src/features/auth/`:
+
+- `authApi.ts` contains the verified registration, login, refresh, and `/accounts/me/` operations.
+- `authenticatedClient.ts` adds the in-memory access token, refreshes once after a 401, retries the original request once, and shares concurrent refresh work.
+- Refresh work is session-generation guarded: logout and a newer login invalidate older refresh/restoration responses, so stale responses cannot restore tokens or user state. A failed refresh clears both tokens and notifies `AuthProvider` to clear its current user.
+- `tokenStorage.ts` keeps the access token in memory and the refresh token in `sessionStorage`.
+- `AuthContext.tsx` restores a session on startup and exposes `login`, `register`, and client-side `logout`.
+- `ProtectedRoute.tsx` redirects unauthenticated users and denies routes when the role is missing or unauthorized.
+
+The public landing page, login page, customer registration page, and protected dashboard placeholder are included. Business modules are intentionally not implemented.
+
+The backend has no logout or token-blacklist endpoint. Logout therefore clears this browser's in-memory access token and session refresh token only; a previously copied refresh token is not revoked server-side. A refresh token accessible to JavaScript remains exposed to a successful XSS attack, so production deployment should add a stronger cookie-based strategy after careful review.
+
+For local development, Django CORS is configured for `http://localhost:5173` and `http://127.0.0.1:5173` through `CORS_ALLOWED_ORIGINS`. The dependency is recorded in `backend/requirements.txt`; production origins should be supplied explicitly through the environment.
 
 The initial screen is intentionally a foundation page. Login, JWT handling, and business modules will be implemented in later steps without changing the application shell.
 
@@ -54,4 +71,12 @@ npm run test
 npm run lint
 npm run typecheck
 npm run build
+```
+
+Start the local applications from separate terminals:
+
+```bash
+python backend/manage.py runserver
+cd frontend
+npm run dev
 ```
