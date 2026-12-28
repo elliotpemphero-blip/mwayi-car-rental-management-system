@@ -1,5 +1,10 @@
 import { authenticatedApiRequest } from '../auth/authenticatedClient';
+import { apiRequest } from '../../services/api/client';
 import type { Booking, FinancialSummary, Payment, Rental, RentalCharge, Vehicle } from './types';
+
+export function getPublicAvailableVehicles() {
+  return apiRequest<Vehicle[]>('/vehicles/');
+}
 
 export function getCustomerBookings() {
   return authenticatedApiRequest<Booking[]>('/bookings/');
